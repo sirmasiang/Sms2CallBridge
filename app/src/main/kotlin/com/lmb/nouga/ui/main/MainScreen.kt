@@ -1,6 +1,7 @@
 package com.lmb.nouga.ui.main
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -40,6 +41,7 @@ import com.lmb.nouga.R
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.SharedPrefsReplyLog
+import com.lmb.nouga.gate.GateAccessibilityService
 import com.lmb.nouga.sms.ReplyKind
 import com.lmb.nouga.ui.theme.LMBApplicationNougaTheme
 import java.text.SimpleDateFormat
@@ -55,7 +57,8 @@ fun MainScreen(modifier: Modifier = Modifier) {
   val viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(SharedPrefsReplyLog(context)) }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-  fun refreshAccess() = viewModel.onAccessChecked(hasSmsPermissions(context), hasNotificationAccess(context))
+  fun refreshAccess() =
+    viewModel.onAccessChecked(hasSmsPermissions(context), hasNotificationAccess(context), hasGateAccessibility(context))
 
   val smsLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshAccess() }
@@ -69,6 +72,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
     state = state,
     onRequestSms = { smsLauncher.launch(SMS_PERMISSIONS) },
     onOpenNotificationAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+    onOpenAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
     modifier = modifier,
   )
 }
@@ -79,12 +83,19 @@ private fun hasSmsPermissions(context: Context): Boolean =
 private fun hasNotificationAccess(context: Context): Boolean =
   context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 
+private fun hasGateAccessibility(context: Context): Boolean {
+  val enabled = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+  val component = ComponentName(context, GateAccessibilityService::class.java)
+  return enabled.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainScreen(
   state: MainScreenUiState,
   onRequestSms: () -> Unit,
   onOpenNotificationAccess: () -> Unit,
+  onOpenAccessibility: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Scaffold(
@@ -118,6 +129,13 @@ internal fun MainScreen(
         buttonText = stringResource(R.string.open_notif_access),
         hint = if (Build.VERSION.SDK_INT >= 33) stringResource(R.string.notif_hint) else null,
         onClick = onOpenNotificationAccess,
+      )
+      AccessCard(
+        granted = state.accessibilityEnabled,
+        grantedText = stringResource(R.string.gate_ok),
+        missingText = stringResource(R.string.gate_missing),
+        buttonText = stringResource(R.string.open_accessibility),
+        onClick = onOpenAccessibility,
       )
       Text(stringResource(R.string.replies_title), style = MaterialTheme.typography.titleMedium)
       if (state.replies.isEmpty()) {
@@ -179,6 +197,7 @@ fun MainScreenPreview() {
         ),
       onRequestSms = {},
       onOpenNotificationAccess = {},
+      onOpenAccessibility = {},
     )
   }
 }

@@ -54,7 +54,13 @@ class MessagesNotificationListener : NotificationListenerService() {
     }
   }
 
-  private class Pending(val key: String, val sender: String, val text: String, val action: NotificationCompat.Action)
+  private class Pending(
+    val key: String,
+    val sender: String,
+    val text: String,
+    val command: Command,
+    val action: NotificationCompat.Action,
+  )
 
   /** Lit la notification tout de suite (elle peut changer pendant le délai) et applique le filtre pur. */
   private fun prepare(sbn: StatusBarNotification): Pending? {
@@ -80,12 +86,13 @@ class MessagesNotificationListener : NotificationListenerService() {
         "résumé=${candidate.isGroupSummary} répondre=${candidate.hasReplyAction}",
     )
     val rejection = NotificationReplyDecider.rejection(candidate)
-    if (rejection != null || replyAction == null) {
+    val command = ReplyRules.command(incoming.text)
+    if (rejection != null || replyAction == null || command == null) {
       Log.i(TAG, "Notif ${sbn.id} : ignorée (${rejection?.label ?: Rejection.NO_REPLY_ACTION.label})")
       return null
     }
     val key = "${sbn.key}|${incoming.timestamp ?: notification.`when`}|${ReplyRules.normalize(incoming.text)}"
-    return Pending(key, incoming.sender.orEmpty(), incoming.text, replyAction)
+    return Pending(key, incoming.sender.orEmpty(), incoming.text, command, replyAction)
   }
 
   private fun decideAndReply(pending: Pending) {
@@ -100,7 +107,17 @@ class MessagesNotificationListener : NotificationListenerService() {
         Log.i(TAG, "Notif : ignorée pour ${pending.sender} (${outcome.label})")
         return
       }
-      val kind = SharedPrefsTestSession.get(this).nextReply()
+      val kind = CommandProcessor.replyFor(this, pending.command)
+      reply(pending, kind)
+      // Le portail s'ouvre même si la réponse n'a pas pu partir.
+      CommandProcessor.afterReply(this, kind)
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "Could not handle Messages notification", e)
+    }
+  }
+
+  private fun reply(pending: Pending, kind: ReplyKind) {
+    try {
       send(pending.action, kind.text)
       SharedPrefsReplyLog(this).add(ReplyEntry(pending.sender, System.currentTimeMillis(), ReplyChannel.MESSAGES, kind))
       Log.i(TAG, "Messages reply '${kind.text}' sent to ${pending.sender}")

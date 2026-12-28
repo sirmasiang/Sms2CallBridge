@@ -11,4 +11,9 @@
     <string name="no_replies">Aucune réponse envoyée pour l\'instant</string>
     <string name="channel_sms">SMS</string>
     <string name="channel_messages">Messages</string>
+    <string name="gate_accessibility_label">LMB Nouga – ouverture du portail</string>
+    <string name="gate_accessibility_description">Sur réception de « ouvrir », lance My Intratone et appuie sur le bouton du portail, puis revient à l\'accueil.</string>
+    <string name="gate_ok">Portail : service d\'accessibilité activé</string>
+    <string name="gate_missing">Portail : service d\'accessibilité désactivé</string>
+    <string name="open_accessibility">Activer le service d\'accessibilité</string>
 </resources>

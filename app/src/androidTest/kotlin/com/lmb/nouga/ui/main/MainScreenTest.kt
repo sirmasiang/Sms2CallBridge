@@ -15,7 +15,9 @@ class MainScreenTest {
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
   private fun show(state: MainScreenUiState) {
-    composeTestRule.setContent { MainScreen(state = state, onRequestSms = {}, onOpenNotificationAccess = {}) }
+    composeTestRule.setContent {
+      MainScreen(state = state, onRequestSms = {}, onOpenNotificationAccess = {}, onOpenAccessibility = {})
+    }
   }
 
   @Test
@@ -31,10 +33,18 @@ class MainScreenTest {
   }
 
   @Test
+  fun missingAccessibility_showsButton() {
+    show(MainScreenUiState())
+    composeTestRule.onNodeWithText("Activer le service d'accessibilité").assertExists()
+  }
+
+  @Test
   fun allGranted_hidesButtons() {
-    show(MainScreenUiState(smsPermissionsGranted = true, notificationAccessGranted = true))
+    show(MainScreenUiState(smsPermissionsGranted = true, notificationAccessGranted = true, accessibilityEnabled = true))
     composeTestRule.onNodeWithText("Autoriser les SMS").assertDoesNotExist()
     composeTestRule.onNodeWithText("Activer l'accès aux notifications").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Activer le service d'accessibilité").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Portail : service d'accessibilité activé").assertExists()
   }
 
   @Test

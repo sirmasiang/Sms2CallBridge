@@ -17,7 +17,7 @@ enum class Rejection(val label: String) {
   FROM_SELF("message envoyé par moi"),
   NO_REPLY_ACTION("pas d'action Répondre"),
   SENDER("expéditeur non répondable"),
-  TEXT("pas de « test » ou c'est notre propre réponse"),
+  TEXT("pas de « test » / « ouvrir » ou c'est notre propre réponse"),
 }
 
 object NotificationReplyDecider {

@@ -19,6 +19,12 @@ class NotificationReplyDeciderTest {
 
   @Test fun matchingMessage_replies() = assertTrue(NotificationReplyDecider.shouldReply(ok))
 
+  @Test fun ouvrirMessage_replies() = assertTrue(NotificationReplyDecider.shouldReply(ok.copy(text = "ouvrir")))
+
+  @Test
+  fun ownOpenReply_noReply() =
+    assertEquals(Rejection.TEXT, NotificationReplyDecider.rejection(ok.copy(text = ReplyRules.OPEN_BUSY_REPLY)))
+
   @Test fun otherApp_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(packageName = "com.whatsapp")))
 
   @Test fun fromSelf_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(fromSelf = true)))

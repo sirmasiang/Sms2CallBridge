@@ -11,22 +11,30 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 class MainScreenViewModel(replyLog: ReplyLog) : ViewModel() {
-  private val access = MutableStateFlow(false to false)
+  private data class Access(val sms: Boolean = false, val notifications: Boolean = false, val accessibility: Boolean = false)
+
+  private val access = MutableStateFlow(Access())
 
   val uiState: StateFlow<MainScreenUiState> =
-    combine(access, replyLog.entries) { (sms, notifications), replies ->
-        MainScreenUiState(smsPermissionsGranted = sms, notificationAccessGranted = notifications, replies = replies)
+    combine(access, replyLog.entries) { access, replies ->
+        MainScreenUiState(
+          smsPermissionsGranted = access.sms,
+          notificationAccessGranted = access.notifications,
+          accessibilityEnabled = access.accessibility,
+          replies = replies,
+        )
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainScreenUiState())
 
   /** Appelé à chaque retour sur l'écran, après vérification des autorisations. */
-  fun onAccessChecked(smsGranted: Boolean, notificationAccess: Boolean) {
-    access.value = smsGranted to notificationAccess
+  fun onAccessChecked(smsGranted: Boolean, notificationAccess: Boolean, accessibilityEnabled: Boolean) {
+    access.value = Access(smsGranted, notificationAccess, accessibilityEnabled)
   }
 }
 
 data class MainScreenUiState(
   val smsPermissionsGranted: Boolean = false,
   val notificationAccessGranted: Boolean = false,
+  val accessibilityEnabled: Boolean = false,
   val replies: List<ReplyEntry> = emptyList(),
 )

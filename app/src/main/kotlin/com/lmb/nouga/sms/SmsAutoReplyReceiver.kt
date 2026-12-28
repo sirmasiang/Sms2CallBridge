@@ -12,7 +12,7 @@ import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.SharedPrefsReplyLog
 
-/** Reçoit chaque SMS (même appli fermée) et répond aux messages « test ». */
+/** Reçoit chaque SMS (même appli fermée) et répond aux messages « test » et « ouvrir ». */
 class SmsAutoReplyReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
@@ -24,14 +24,13 @@ class SmsAutoReplyReceiver : BroadcastReceiver() {
     // Mémoriser chaque SMS déclencheur pour que l'écoute des notifications ne le prenne pas pour un RCS.
     val claims = SharedPrefsSmsClaims.get(context)
     IncomingSmsHandler.triggerBodies(parts).forEach { claims.add(it) }
-    val senders = IncomingSmsHandler.sendersToReply(parts)
-    if (senders.isEmpty()) return
+    val commands = IncomingSmsHandler.commandsToReply(parts)
+    if (commands.isEmpty()) return
 
     val smsManager = smsManagerFor(context, subscriptionId(intent))
-    val session = SharedPrefsTestSession.get(context)
     val log = SharedPrefsReplyLog(context)
-    for (address in senders) {
-      val kind = session.nextReply()
+    for ((address, command) in commands) {
+      val kind = CommandProcessor.replyFor(context, command)
       try {
         smsManager.sendTextMessage(address, null, kind.text, null, null)
         log.add(ReplyEntry(address, System.currentTimeMillis(), ReplyChannel.SMS, kind))
@@ -41,6 +40,7 @@ class SmsAutoReplyReceiver : BroadcastReceiver() {
       } catch (e: IllegalArgumentException) {
         Log.w(TAG, "Invalid reply to $address", e)
       }
+      CommandProcessor.afterReply(context, kind)
     }
   }
 

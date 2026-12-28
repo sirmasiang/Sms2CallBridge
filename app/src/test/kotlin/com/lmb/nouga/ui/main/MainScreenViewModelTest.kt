@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -33,9 +34,16 @@ class MainScreenViewModelTest {
 
   @Test
   fun uiState_reflectsAccess() = runTest {
-    vm.onAccessChecked(smsGranted = true, notificationAccess = false)
+    vm.onAccessChecked(smsGranted = true, notificationAccess = false, accessibilityEnabled = false)
     val state = vm.uiState.first { it.smsPermissionsGranted }
     assertFalse(state.notificationAccessGranted)
+    assertFalse(state.accessibilityEnabled)
+  }
+
+  @Test
+  fun uiState_reflectsAccessibility() = runTest {
+    vm.onAccessChecked(smsGranted = false, notificationAccess = false, accessibilityEnabled = true)
+    assertTrue(vm.uiState.first { it.accessibilityEnabled }.accessibilityEnabled)
   }
 
   @Test
