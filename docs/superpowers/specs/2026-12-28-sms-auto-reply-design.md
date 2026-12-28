@@ -47,6 +47,12 @@ capte les messages reçus (SMS et RCS) et sait y répondre, avec une notion de �
 (L'anti-doublon « même texte pendant 60 s » de la version précédente est abandonné : il empêchait une deuxième
 personne de recevoir « test en cours ».)
 
+## Révision après relecture (2026-12-28)
+Le tri SMS / RCS par lecture de la boîte de réception (`READ_SMS`) est remplacé : le receiver SMS mémorise chaque
+SMS déclencheur (`SmsClaims`, 60 s) ; le listener attend 3 s puis, via `RcsReplyGate`, marque d'abord la notification
+comme vue (les reposts ne sont jamais réévalués) et consomme un SMS mémorisé au même texte — chaque SMS ne masque
+qu'une seule notification, donc un RCS « test » d'une autre personne reçoit bien sa réponse. `READ_SMS` n'est plus demandée.
+
 ## Décisions de construction (mes choix)
 - Kotlin. Logique pure testable en JVM : `ReplyRules`, `IncomingSmsHandler`, `TestSession`, `SeenMessages`,
   `ReplyLogCodec`, `NotificationReplyDecider`.

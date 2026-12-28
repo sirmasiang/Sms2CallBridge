@@ -47,7 +47,7 @@ import java.util.Date
 import java.util.Locale
 
 private val SMS_PERMISSIONS =
-  arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
+  arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS)
 
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {

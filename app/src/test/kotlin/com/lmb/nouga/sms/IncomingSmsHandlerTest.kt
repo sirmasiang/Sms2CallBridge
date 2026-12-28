@@ -24,4 +24,14 @@ class IncomingSmsHandlerTest {
     assertEquals(emptyList<String>(), IncomingSmsHandler.sendersToReply(listOf(SmsPart("ORANGE", "test"))))
 
   @Test fun emptyParts_noReply() = assertEquals(emptyList<String>(), IncomingSmsHandler.sendersToReply(emptyList()))
+
+  /** Tout SMS déclencheur est mémorisé, même d'un expéditeur sans réponse, pour que sa notification soit ignorée. */
+  @Test
+  fun triggerBodies_includeUnreplyableSenders() =
+    assertEquals(
+      listOf("test", "un long test"),
+      IncomingSmsHandler.triggerBodies(
+        listOf(SmsPart("ORANGE", "test"), SmsPart("0612345678", "un long te"), SmsPart("0612345678", "st"), SmsPart("0699999999", "salut"))
+      ),
+    )
 }

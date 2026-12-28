@@ -13,7 +13,6 @@ class NotificationReplyDeciderTest {
       fromSelf = false,
       isGroupSummary = false,
       hasReplyAction = true,
-      isKnownSms = false,
     )
 
   @Test fun matchingMessage_replies() = assertTrue(NotificationReplyDecider.shouldReply(ok))
@@ -24,17 +23,9 @@ class NotificationReplyDeciderTest {
 
   @Test fun ownReplyText_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(text = "test en cours")))
 
-  @Test fun smsAlreadyInInbox_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(isKnownSms = true)))
-
   @Test fun groupSummary_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(isGroupSummary = true)))
 
   @Test fun noReplyAction_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(hasReplyAction = false)))
 
   @Test fun shortCodeSender_noReply() = assertFalse(NotificationReplyDecider.shouldReply(ok.copy(sender = "36173")))
-
-  @Test
-  fun recentSms_matchesIgnoringCaseAndSpaces() =
-    assertTrue(NotificationReplyDecider.matchesRecentSms("Ceci est un TEST", listOf("ceci est un test")))
-
-  @Test fun recentSms_noMatch() = assertFalse(NotificationReplyDecider.matchesRecentSms("test", listOf("bonjour")))
 }

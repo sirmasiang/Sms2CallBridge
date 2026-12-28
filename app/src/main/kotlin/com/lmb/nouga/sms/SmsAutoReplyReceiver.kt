@@ -21,6 +21,9 @@ class SmsAutoReplyReceiver : BroadcastReceiver() {
         ?.filterNotNull()
         ?.map { SmsPart(it.originatingAddress, it.messageBody.orEmpty()) }
         .orEmpty()
+    // Mémoriser chaque SMS déclencheur pour que l'écoute des notifications ne le prenne pas pour un RCS.
+    val claims = SharedPrefsSmsClaims.get(context)
+    IncomingSmsHandler.triggerBodies(parts).forEach { claims.add(it) }
     val senders = IncomingSmsHandler.sendersToReply(parts)
     if (senders.isEmpty()) return
 

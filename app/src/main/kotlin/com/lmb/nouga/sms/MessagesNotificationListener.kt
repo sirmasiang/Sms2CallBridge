@@ -1,42 +1,56 @@
 package com.lmb.nouga.sms
 
-import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.provider.Telephony
+import android.os.Handler
+import android.os.HandlerThread
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
-import androidx.core.content.ContextCompat
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.SharedPrefsReplyLog
 
 /**
  * Écoute les notifications de Google Messages pour capter les messages RCS (inaccessibles autrement)
- * et y répond via l'action « Répondre » de la notification. Les SMS sont laissés au [SmsAutoReplyReceiver].
+ * et y répond via l'action « Répondre » de la notification. Les SMS sont laissés au [SmsAutoReplyReceiver] :
+ * la décision est retardée de [DECISION_DELAY_MS] pour que le receiver ait le temps d'enregistrer le SMS.
  */
 class MessagesNotificationListener : NotificationListenerService() {
+  private lateinit var worker: HandlerThread
+  private lateinit var handler: Handler
+
+  override fun onCreate() {
+    super.onCreate()
+    worker = HandlerThread("rcs-auto-reply").apply { start() }
+    handler = Handler(worker.looper)
+  }
+
+  override fun onDestroy() {
+    worker.quitSafely()
+    super.onDestroy()
+  }
 
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     if (sbn.packageName != NotificationReplyDecider.MESSAGES_PACKAGE) return
     try {
-      handle(sbn)
-    } catch (e: PendingIntent.CanceledException) {
-      Log.w(TAG, "Reply action no longer valid", e)
+      val pending = prepare(sbn) ?: return
+      handler.postDelayed({ decideAndReply(pending) }, DECISION_DELAY_MS)
     } catch (e: RuntimeException) {
-      Log.w(TAG, "Could not handle Messages notification", e)
+      Log.w(TAG, "Could not read Messages notification", e)
     }
   }
 
-  private fun handle(sbn: StatusBarNotification) {
+  private class Pending(val key: String, val sender: String, val text: String, val action: NotificationCompat.Action)
+
+  /** Lit la notification tout de suite (elle peut changer pendant le délai) et applique le filtre pur. */
+  private fun prepare(sbn: StatusBarNotification): Pending? {
     val notification = sbn.notification
-    val incoming = readLastMessage(notification) ?: return
+    val incoming = readLastMessage(notification) ?: return null
     val replyAction = findReplyAction(notification)
     val candidate =
       NotificationMessage(
@@ -46,30 +60,32 @@ class MessagesNotificationListener : NotificationListenerService() {
         fromSelf = incoming.fromSelf,
         isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
         hasReplyAction = replyAction != null,
-        isKnownSms = false,
       )
-    // Pré-filtre bon marché avant la requête dans la boîte SMS.
-    if (!NotificationReplyDecider.shouldReply(candidate)) return
+    if (!NotificationReplyDecider.shouldReply(candidate) || replyAction == null) return null
+    val key = "${sbn.key}|${incoming.timestamp ?: notification.`when`}|${ReplyRules.normalize(incoming.text)}"
+    return Pending(key, incoming.sender.orEmpty(), incoming.text, replyAction)
+  }
 
-    if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
-      Log.w(TAG, "READ_SMS not granted: cannot tell SMS from RCS, no reply")
-      return
+  private fun decideAndReply(pending: Pending) {
+    try {
+      val gate =
+        RcsReplyGate(
+          markSeen = { SharedPrefsSeenMessages.get(this).tryMark(it) },
+          consumeSmsClaim = { SharedPrefsSmsClaims.get(this).consume(it) },
+        )
+      if (!gate.shouldSend(pending.key, pending.text)) {
+        Log.i(TAG, "Notification already handled (SMS or repost)")
+        return
+      }
+      val kind = SharedPrefsTestSession.get(this).nextReply()
+      send(pending.action, kind.text)
+      SharedPrefsReplyLog(this).add(ReplyEntry(pending.sender, System.currentTimeMillis(), ReplyChannel.MESSAGES, kind))
+      Log.i(TAG, "Messages reply '${kind.text}' sent to ${pending.sender}")
+    } catch (e: PendingIntent.CanceledException) {
+      Log.w(TAG, "Reply action no longer valid", e)
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "Could not reply to Messages notification", e)
     }
-    val isKnownSms = NotificationReplyDecider.matchesRecentSms(incoming.text, recentInboxBodies())
-    if (!NotificationReplyDecider.shouldReply(candidate.copy(isKnownSms = isKnownSms))) {
-      Log.i(TAG, "Notification is an SMS already handled by the SMS receiver")
-      return
-    }
-
-    val key = "${sbn.key}|${incoming.timestamp ?: sbn.postTime}|${ReplyRules.normalize(incoming.text)}"
-    if (!SharedPrefsSeenMessages.get(this).tryMark(key)) return
-
-    val action = replyAction ?: return
-    val kind = SharedPrefsTestSession.get(this).nextReply()
-    send(action, kind.text)
-    val sender = incoming.sender.orEmpty()
-    SharedPrefsReplyLog(this).add(ReplyEntry(sender, System.currentTimeMillis(), ReplyChannel.MESSAGES, kind))
-    Log.i(TAG, "Messages reply '${kind.text}' sent to $sender")
   }
 
   private data class IncomingMessage(val sender: String?, val text: String, val fromSelf: Boolean, val timestamp: Long?)
@@ -111,21 +127,8 @@ class MessagesNotificationListener : NotificationListenerService() {
     action.actionIntent!!.send(this, 0, fillIn)
   }
 
-  private fun recentInboxBodies(): List<String> {
-    val since = System.currentTimeMillis() - NotificationReplyDecider.SMS_MATCH_WINDOW_MS
-    return contentResolver
-      .query(
-        Telephony.Sms.Inbox.CONTENT_URI,
-        arrayOf(Telephony.Sms.Inbox.BODY),
-        "${Telephony.Sms.Inbox.DATE} > ?",
-        arrayOf(since.toString()),
-        null,
-      )
-      ?.use { cursor -> buildList { while (cursor.moveToNext()) cursor.getString(0)?.let(::add) } }
-      .orEmpty()
-  }
-
   private companion object {
     const val TAG = "SmsAutoReply"
+    const val DECISION_DELAY_MS = 3_000L
   }
 }
