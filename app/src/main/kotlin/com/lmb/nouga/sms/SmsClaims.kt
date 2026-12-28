@@ -76,5 +76,17 @@ class RcsReplyGate(
   private val markSeen: (key: String) -> Boolean,
   private val consumeSmsClaim: (text: String) -> Boolean,
 ) {
-  fun shouldSend(key: String, text: String): Boolean = markSeen(key) && !consumeSmsClaim(text)
+  fun decide(key: String, text: String): GateOutcome =
+    when {
+      !markSeen(key) -> GateOutcome.ALREADY_SEEN
+      consumeSmsClaim(text) -> GateOutcome.KNOWN_SMS
+      else -> GateOutcome.SEND
+    }
+}
+
+/** Issue de [RcsReplyGate.decide], avec son libellé pour les logs. */
+enum class GateOutcome(val label: String) {
+  SEND("RCS : réponse envoyée"),
+  ALREADY_SEEN("notification déjà traitée (repost)"),
+  KNOWN_SMS("SMS déjà traité par le receiver"),
 }

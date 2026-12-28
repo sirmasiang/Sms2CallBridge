@@ -35,10 +35,19 @@ class MessagesNotificationListener : NotificationListenerService() {
     super.onDestroy()
   }
 
+  override fun onListenerConnected() {
+    Log.i(TAG, "Notif : écoute des notifications connectée")
+  }
+
+  override fun onListenerDisconnected() {
+    Log.w(TAG, "Notif : écoute des notifications déconnectée")
+  }
+
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     if (sbn.packageName != NotificationReplyDecider.MESSAGES_PACKAGE) return
     try {
       val pending = prepare(sbn) ?: return
+      Log.i(TAG, "Notif : candidate de ${pending.sender}, décision dans ${DECISION_DELAY_MS / 1000} s")
       handler.postDelayed({ decideAndReply(pending) }, DECISION_DELAY_MS)
     } catch (e: RuntimeException) {
       Log.w(TAG, "Could not read Messages notification", e)
@@ -50,7 +59,11 @@ class MessagesNotificationListener : NotificationListenerService() {
   /** Lit la notification tout de suite (elle peut changer pendant le délai) et applique le filtre pur. */
   private fun prepare(sbn: StatusBarNotification): Pending? {
     val notification = sbn.notification
-    val incoming = readLastMessage(notification) ?: return null
+    val incoming = readLastMessage(notification)
+    if (incoming == null) {
+      Log.i(TAG, "Notif ${sbn.id} : aucun message lisible, ignorée")
+      return null
+    }
     val replyAction = findReplyAction(notification)
     val candidate =
       NotificationMessage(
@@ -61,7 +74,16 @@ class MessagesNotificationListener : NotificationListenerService() {
         isGroupSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
         hasReplyAction = replyAction != null,
       )
-    if (!NotificationReplyDecider.shouldReply(candidate) || replyAction == null) return null
+    Log.i(
+      TAG,
+      "Notif ${sbn.id} : de='${candidate.sender}' texte='${preview(candidate.text)}' moi=${candidate.fromSelf} " +
+        "résumé=${candidate.isGroupSummary} répondre=${candidate.hasReplyAction}",
+    )
+    val rejection = NotificationReplyDecider.rejection(candidate)
+    if (rejection != null || replyAction == null) {
+      Log.i(TAG, "Notif ${sbn.id} : ignorée (${rejection?.label ?: Rejection.NO_REPLY_ACTION.label})")
+      return null
+    }
     val key = "${sbn.key}|${incoming.timestamp ?: notification.`when`}|${ReplyRules.normalize(incoming.text)}"
     return Pending(key, incoming.sender.orEmpty(), incoming.text, replyAction)
   }
@@ -73,8 +95,9 @@ class MessagesNotificationListener : NotificationListenerService() {
           markSeen = { SharedPrefsSeenMessages.get(this).tryMark(it) },
           consumeSmsClaim = { SharedPrefsSmsClaims.get(this).consume(it) },
         )
-      if (!gate.shouldSend(pending.key, pending.text)) {
-        Log.i(TAG, "Notification already handled (SMS or repost)")
+      val outcome = gate.decide(pending.key, pending.text)
+      if (outcome != GateOutcome.SEND) {
+        Log.i(TAG, "Notif : ignorée pour ${pending.sender} (${outcome.label})")
         return
       }
       val kind = SharedPrefsTestSession.get(this).nextReply()
@@ -127,8 +150,12 @@ class MessagesNotificationListener : NotificationListenerService() {
     action.actionIntent!!.send(this, 0, fillIn)
   }
 
+  /** Début du texte, sur une ligne, pour les logs. */
+  private fun preview(text: String): String = text.replace(Regex("\\s+"), " ").take(PREVIEW_LENGTH)
+
   private companion object {
     const val TAG = "SmsAutoReply"
+    const val PREVIEW_LENGTH = 40
     const val DECISION_DELAY_MS = 3_000L
   }
 }
