@@ -2,26 +2,31 @@ package com.lmb.nouga.ui.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lmb.nouga.data.DataRepository
-import com.lmb.nouga.ui.main.MainScreenUiState.Success
+import com.lmb.nouga.data.ReplyEntry
+import com.lmb.nouga.data.ReplyLog
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-class MainScreenViewModel(dataRepository: DataRepository) : ViewModel() {
+class MainScreenViewModel(replyLog: ReplyLog) : ViewModel() {
+  private val access = MutableStateFlow(false to false)
+
   val uiState: StateFlow<MainScreenUiState> =
-    dataRepository.data
-      .map<List<String>, MainScreenUiState>(::Success)
-      .catch { emit(MainScreenUiState.Error(it)) }
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainScreenUiState.Loading)
+    combine(access, replyLog.entries) { (sms, notifications), replies ->
+        MainScreenUiState(smsPermissionsGranted = sms, notificationAccessGranted = notifications, replies = replies)
+      }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MainScreenUiState())
+
+  /** Appelé à chaque retour sur l'écran, après vérification des autorisations. */
+  fun onAccessChecked(smsGranted: Boolean, notificationAccess: Boolean) {
+    access.value = smsGranted to notificationAccess
+  }
 }
 
-sealed interface MainScreenUiState {
-  object Loading : MainScreenUiState
-
-  data class Error(val throwable: Throwable) : MainScreenUiState
-
-  data class Success(val data: List<String>) : MainScreenUiState
-}
+data class MainScreenUiState(
+  val smsPermissionsGranted: Boolean = false,
+  val notificationAccessGranted: Boolean = false,
+  val replies: List<ReplyEntry> = emptyList(),
+)

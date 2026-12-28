@@ -3,7 +3,9 @@ package com.lmb.nouga.ui.main
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import org.junit.Before
+import com.lmb.nouga.data.ReplyChannel
+import com.lmb.nouga.data.ReplyEntry
+import com.lmb.nouga.sms.ReplyKind
 import org.junit.Rule
 import org.junit.Test
 
@@ -12,15 +14,39 @@ class MainScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-  @Before
-  fun setup() {
-    composeTestRule.setContent { MainScreen(FAKE_DATA) }
+  private fun show(state: MainScreenUiState) {
+    composeTestRule.setContent { MainScreen(state = state, onRequestSms = {}, onOpenNotificationAccess = {}) }
   }
 
   @Test
-  fun firstItem_exists() {
-    FAKE_DATA.forEach { composeTestRule.onNodeWithText("Hello $it!").assertExists() }
+  fun missingSms_showsButton() {
+    show(MainScreenUiState())
+    composeTestRule.onNodeWithText("Autoriser les SMS").assertExists()
+  }
+
+  @Test
+  fun missingNotifAccess_showsButton() {
+    show(MainScreenUiState())
+    composeTestRule.onNodeWithText("Activer l'accès aux notifications").assertExists()
+  }
+
+  @Test
+  fun allGranted_hidesButtons() {
+    show(MainScreenUiState(smsPermissionsGranted = true, notificationAccessGranted = true))
+    composeTestRule.onNodeWithText("Autoriser les SMS").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Activer l'accès aux notifications").assertDoesNotExist()
+  }
+
+  @Test
+  fun reply_isListed() {
+    show(
+      MainScreenUiState(
+        smsPermissionsGranted = true,
+        notificationAccessGranted = true,
+        replies = listOf(ReplyEntry("Marie", 0, ReplyChannel.MESSAGES, ReplyKind.BUSY)),
+      )
+    )
+    composeTestRule.onNodeWithText("Marie", substring = true).assertExists()
+    composeTestRule.onNodeWithText("test en cours", substring = true).assertExists()
   }
 }
-
-private val FAKE_DATA = listOf("Sample1", "Sample2", "Sample3")

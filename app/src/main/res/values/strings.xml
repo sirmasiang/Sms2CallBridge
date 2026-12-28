@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">LMBApplicationNouga</string>
+    <string name="sms_ok">SMS : réception, lecture et envoi autorisés</string>
+    <string name="sms_missing">SMS : autorisations manquantes</string>
+    <string name="request_sms">Autoriser les SMS</string>
+    <string name="notif_ok">RCS : accès aux notifications activé</string>
+    <string name="notif_missing">RCS : accès aux notifications désactivé</string>
+    <string name="open_notif_access">Activer l\'accès aux notifications</string>
+    <string name="notif_hint">Si l\'option est grisée : Infos de l\'appli → ⋮ → Autoriser les paramètres restreints</string>
+    <string name="replies_title">Réponses envoyées</string>
+    <string name="no_replies">Aucune réponse envoyée pour l\'instant</string>
+    <string name="channel_sms">SMS</string>
+    <string name="channel_messages">Messages</string>
 </resources>
