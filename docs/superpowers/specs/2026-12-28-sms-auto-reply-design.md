@@ -30,6 +30,7 @@ capte les messages reçus (SMS et RCS) et sait y répondre, avec une notion de �
 - Répondre en SMS à des numéros courts / alphanumériques (opérateurs, banques).
 
 ## Contraintes connues
+- Appareil cible : Motorola g50 sous Android 12 (API 31) ; Google Messages doit être l'appli SMS par défaut pour le RCS.
 - Aucune API RCS pour les applis tierces : seule voie = notifications de Google Messages
   (`com.google.android.apps.messaging`) et leur action « Répondre ».
 - Pas de réponse RCS si les notifications de Messages sont coupées ou si la conversation est ouverte à l'écran.

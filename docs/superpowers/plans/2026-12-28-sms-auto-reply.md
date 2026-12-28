@@ -12,6 +12,7 @@
 
 ## Global Constraints
 - Package `com.lmb.nouga`, minSdk 26, compileSdk/targetSdk 37 (inchangés).
+- Appareil cible : Motorola g50, **Android 12 (API 31)**. Tout chemin de code doit fonctionner sur API 31 ; les branches API ≥ 33 sont optionnelles.
 - Textes exacts : première réponse `test bien recu`, réponses suivantes `test en cours`.
 - Normalisation : minuscules + suppression de `\s`. Déclencheur : texte normalisé contient `test` **et** n'est égal à aucune des deux réponses normalisées.
 - Session : `120_000` ms à partir de la première réponse ; à `now - start >= 120_000` la session est terminée.
@@ -234,7 +235,7 @@
   - `class MainScreenViewModel(replyLog: ReplyLog) : ViewModel { val uiState: StateFlow<MainScreenUiState>; fun onAccessChecked(smsGranted: Boolean, notificationAccess: Boolean) }` — combine un `MutableStateFlow` et `replyLog.entries`, `stateIn(WhileSubscribed(5000), MainScreenUiState())`.
   - `@Composable fun MainScreen(modifier: Modifier = Modifier, viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(SharedPrefsReplyLog(context)) })` — à chaque `ON_RESUME` (`LifecycleResumeEffect`) : SMS = les 3 permissions via `ContextCompat.checkSelfPermission`, notifications via `NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)` ; demande SMS via `rememberLauncherForActivityResult(RequestMultiplePermissions())` ; accès notifications via `startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))`.
   - `@Composable internal fun MainScreen(state: MainScreenUiState, onRequestSms: () -> Unit, onOpenNotificationAccess: () -> Unit, modifier: Modifier = Modifier)` — sans état.
-- Textes (`strings.xml`) : `sms_ok` = « SMS : réception, lecture et envoi autorisés », `sms_missing` = « SMS : autorisations manquantes », `request_sms` = « Autoriser les SMS », `notif_ok` = « RCS : accès aux notifications activé », `notif_missing` = « RCS : accès aux notifications désactivé », `open_notif_access` = « Activer l'accès aux notifications », `notif_hint` = « Si l'option est grisée : Infos de l'appli → ⋮ → Autoriser les paramètres restreints », `replies_title` = « Réponses envoyées », `no_replies` = « Aucune réponse envoyée pour l'instant », `channel_sms` = « SMS », `channel_messages` = « Messages ». Ligne d'historique : expéditeur · voie · texte envoyé (`kind.text`) · date `dd/MM HH:mm`.
+- Textes (`strings.xml`) : `sms_ok` = « SMS : réception, lecture et envoi autorisés », `sms_missing` = « SMS : autorisations manquantes », `request_sms` = « Autoriser les SMS », `notif_ok` = « RCS : accès aux notifications activé », `notif_missing` = « RCS : accès aux notifications désactivé », `open_notif_access` = « Activer l'accès aux notifications », `notif_hint` = « Si l'option est grisée : Infos de l'appli → ⋮ → Autoriser les paramètres restreints » (affiché seulement si `Build.VERSION.SDK_INT >= 33` : la restriction n'existe pas sur Android 12), `replies_title` = « Réponses envoyées », `no_replies` = « Aucune réponse envoyée pour l'instant », `channel_sms` = « SMS », `channel_messages` = « Messages ». Ligne d'historique : expéditeur · voie · texte envoyé (`kind.text`) · date `dd/MM HH:mm`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -258,7 +259,7 @@ UI (`MainScreen(state, {}, {})`) :
 
 ### Task 7: Vérification sur appareil
 
-- [ ] **Step 1:** `adb devices` — un émulateur ou le téléphone doit apparaître. Sinon, s'arrêter et demander à l'utilisateur de brancher son téléphone (débogage USB) ou de lancer un émulateur.
+- [ ] **Step 1:** `adb devices` — le Motorola g50 (débogage USB activé) et/ou un émulateur API 31 doit apparaître. Sinon, s'arrêter et demander à l'utilisateur de brancher son téléphone. Sur le g50 : `adb shell getprop ro.build.version.sdk` → `31`, et `adb shell cmd role get-role-holders android.app.role.SMS` → `com.google.android.apps.messaging` (sinon prévenir l'utilisateur : le RCS ne sera pas capté).
 - [ ] **Step 2:** `.\gradlew.bat installDebug connectedDebugAndroidTest` → tests UI PASS.
 - [ ] **Step 3:** Accorder les accès : `adb shell pm grant com.lmb.nouga android.permission.RECEIVE_SMS`, idem `SEND_SMS` et `READ_SMS`, puis `adb shell cmd notification allow_listener com.lmb.nouga/com.lmb.nouga.sms.MessagesNotificationListener`. Ouvrir l'appli : les deux statuts sont « autorisé / activé ». Fermer l'appli.
 - [ ] **Step 4 (émulateur, SMS):** `adb emu sms send 0612345678 "Ceci est un TEST"` puis `adb emu sms send 0698765432 test` ; `adb logcat -d -s SmsAutoReply` → première réponse « test bien recu » à 0612345678, « test en cours » à 0698765432, et le listener logue les deux notifications comme SMS déjà traités ; l'historique montre deux lignes. `adb emu sms send 0612345678 bonjour` → rien.
