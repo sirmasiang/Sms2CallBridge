@@ -1,4 +1,4 @@
-# Commande « ouvrir » : ouverture du portail via My Intratone — design
+﻿# Commande « ouvrir » : ouverture du portail via My Intratone — design
 
 ## Intention
 
@@ -24,7 +24,7 @@ Référence : `origin/Add_System_Listener`, `LMBNotificationListenerService.java
 - **Séquence d'ouverture** (dans un service d'accessibilité de la nouvelle appli) :
   1. allumer l'écran (wake lock 25 s) ;
   2. lancer `com.cogelec.notificationpush` au premier plan (NEW_TASK | REORDER_TO_FRONT | CLEAR_TOP) ;
-  3. 10 s après : appui de 100 ms en (350, 510) px (bouton « Portail rue St Exupéry ») ;
+  3. 10 s après : appui de 100 ms en (350, 650) px (carte « Portail rue St Exupery » ; l'ancienne valeur (350, 510) tombait sur le titre « Mes portes », corrigé le 29/12) ;
   4. 10 s après la fin de l'appui : action globale Accueil → My Intratone passe en arrière-plan.
 - **Ouverture déjà en cours** : pendant 25 s après le début d'une séquence (10 s + appui + 10 s, plus une marge),
   tout nouveau message « ouvrir », de n'importe quel expéditeur, reçoit `portail deja en cours d'ouverture`

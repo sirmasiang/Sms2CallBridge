@@ -6,11 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GateSequenceTest {
+  /** Centre de la carte « Portail rue St Exupery » de My Intratone (relevé le 29/12 : y 586–716). */
   @Test
-  fun sameValuesAsOldApp() {
+  fun tapsGateCard() {
     assertEquals("com.cogelec.notificationpush", GateSequence.INTRATONE_PACKAGE)
     assertEquals(350f, GateSequence.TAP_X)
-    assertEquals(510f, GateSequence.TAP_Y)
+    assertEquals(650f, GateSequence.TAP_Y)
     assertEquals(100L, GateSequence.TAP_DURATION_MS)
   }
 
