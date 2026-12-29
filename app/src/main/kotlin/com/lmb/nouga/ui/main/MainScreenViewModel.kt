@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-class MainScreenViewModel(replyLog: ReplyLog, private val serviceSwitch: ServiceSwitch) : ViewModel() {
+class MainScreenViewModel(private val replyLog: ReplyLog, private val serviceSwitch: ServiceSwitch) : ViewModel() {
   private data class Access(val sms: Boolean = false, val notifications: Boolean = false, val accessibility: Boolean = false)
 
   private val access = MutableStateFlow(Access())
@@ -35,6 +35,9 @@ class MainScreenViewModel(replyLog: ReplyLog, private val serviceSwitch: Service
 
   /** Interrupteur Marche/Arrêt en haut de l'écran. */
   fun onServiceToggled(enabled: Boolean) = serviceSwitch.setEnabled(enabled)
+
+  /** Bouton « Effacer les réponses envoyées ». */
+  fun onClearReplies() = replyLog.clear()
 }
 
 data class MainScreenUiState(

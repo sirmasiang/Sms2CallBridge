@@ -19,6 +19,9 @@ interface ReplyLog {
   val entries: Flow<List<ReplyEntry>>
 
   fun add(entry: ReplyEntry)
+
+  /** Efface tout l'historique. */
+  fun clear()
 }
 
 object ReplyLogCodec {
@@ -64,6 +67,10 @@ class SharedPrefsReplyLog(context: Context) : ReplyLog {
     synchronized(LOCK) {
       prefs.edit(commit = true) { putString(KEY_ENTRIES, ReplyLogCodec.encode(ReplyLogCodec.prepend(read(), entry))) }
     }
+  }
+
+  override fun clear() {
+    synchronized(LOCK) { prefs.edit(commit = true) { putString(KEY_ENTRIES, "") } }
   }
 
   private fun read(): List<ReplyEntry> = ReplyLogCodec.decode(prefs.getString(KEY_ENTRIES, null))

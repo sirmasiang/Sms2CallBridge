@@ -26,6 +26,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -81,6 +82,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
   MainScreen(
     state = state,
     onServiceToggled = viewModel::onServiceToggled,
+    onClearReplies = viewModel::onClearReplies,
     onRequestSms = { smsLauncher.launch(SMS_PERMISSIONS) },
     onOpenNotificationAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
     onOpenAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
@@ -105,6 +107,7 @@ private fun hasGateAccessibility(context: Context): Boolean {
 internal fun MainScreen(
   state: MainScreenUiState,
   onServiceToggled: (Boolean) -> Unit,
+  onClearReplies: () -> Unit,
   onRequestSms: () -> Unit,
   onOpenNotificationAccess: () -> Unit,
   onOpenAccessibility: () -> Unit,
@@ -128,6 +131,13 @@ internal fun MainScreen(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       ServiceSwitchCard(enabled = state.serviceEnabled, onToggled = onServiceToggled)
+      OutlinedButton(
+        onClick = onClearReplies,
+        enabled = state.replies.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Text(stringResource(R.string.clear_replies))
+      }
       AccessCard(
         granted = state.smsPermissionsGranted,
         grantedText = stringResource(R.string.sms_ok),
@@ -237,6 +247,7 @@ fun MainScreenPreview() {
             ),
         ),
       onServiceToggled = {},
+      onClearReplies = {},
       onRequestSms = {},
       onOpenNotificationAccess = {},
       onOpenAccessibility = {},

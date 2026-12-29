@@ -59,6 +59,15 @@ class MainScreenViewModelTest {
   }
 
   @Test
+  fun clearReplies_emptiesHistory() = runTest {
+    fake.add(ReplyEntry("0612345678", 1L, ReplyChannel.SMS, ReplyKind.FIRST))
+    vm.uiState.first { it.replies.isNotEmpty() }
+    vm.onClearReplies()
+    assertTrue(vm.uiState.first { it.replies.isEmpty() }.replies.isEmpty())
+    assertTrue(fake.entries.value.isEmpty())
+  }
+
+  @Test
   fun uiState_showsReplies() = runTest {
     fake.add(ReplyEntry("0612345678", 1L, ReplyChannel.SMS, ReplyKind.FIRST))
     assertEquals("0612345678", vm.uiState.first { it.replies.isNotEmpty() }.replies.first().sender)
@@ -80,5 +89,9 @@ private class FakeReplyLog : ReplyLog {
 
   override fun add(entry: ReplyEntry) {
     entries.value = listOf(entry) + entries.value
+  }
+
+  override fun clear() {
+    entries.value = emptyList()
   }
 }
