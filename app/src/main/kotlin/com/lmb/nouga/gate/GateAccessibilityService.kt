@@ -4,12 +4,16 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Path
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import androidx.annotation.RequiresApi
 
 /**
  * Service d'accessibilité qui ouvre le portail : lance My Intratone, appuie sur le bouton du portail,
@@ -47,7 +51,7 @@ class GateAccessibilityService : AccessibilityService() {
       wakeScreen()
       if (!launchIntratone(this)) return@post
       Log.i(TAG, "Portail : My Intratone lancée, appui dans ${GateSequence.TAP_DELAY_MS / 1000} s")
-      handler.postDelayed(::tap, GateSequence.TAP_DELAY_MS)
+      handler.postDelayed(::locateAndTap, GateSequence.TAP_DELAY_MS)
     }
   }
 
@@ -59,8 +63,56 @@ class GateAccessibilityService : AccessibilityService() {
       .acquire(GateSequence.WAKE_LOCK_MS)
   }
 
-  private fun tap() {
-    val path = Path().apply { moveTo(GateSequence.TAP_X, GateSequence.TAP_Y) }
+  /** Cherche la carte du portail sur une capture d'écran, puis appuie dessus (position par défaut sinon). */
+  private fun locateAndTap() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      tap(GateSequence.FALLBACK_TAP_Y, "position par défaut (capture impossible avant Android 11)")
+      return
+    }
+    takeScreenshot(
+      Display.DEFAULT_DISPLAY,
+      mainExecutor,
+      object : TakeScreenshotCallback {
+        override fun onSuccess(screenshot: ScreenshotResult) {
+          val y =
+            try {
+              locateCard(screenshot)
+            } catch (e: RuntimeException) {
+              Log.w(TAG, "Portail : analyse de la capture impossible", e)
+              null
+            }
+          if (y != null) tap(y.toFloat(), "carte trouvée sur la capture")
+          else tap(GateSequence.FALLBACK_TAP_Y, "carte introuvable sur la capture, position par défaut")
+        }
+
+        override fun onFailure(errorCode: Int) {
+          tap(GateSequence.FALLBACK_TAP_Y, "capture refusée (code $errorCode), position par défaut")
+        }
+      },
+    )
+  }
+
+  @RequiresApi(Build.VERSION_CODES.R)
+  private fun locateCard(screenshot: ScreenshotResult): Int? {
+    val buffer = screenshot.hardwareBuffer
+    try {
+      val hardware = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace) ?: return null
+      val bitmap = hardware.copy(Bitmap.Config.ARGB_8888, false)
+      hardware.recycle()
+      val pixels = IntArray(bitmap.width * bitmap.height)
+      bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+      val width = bitmap.width
+      val height = bitmap.height
+      bitmap.recycle()
+      return GateCardLocator.findTapY(pixels, width, height)
+    } finally {
+      buffer.close()
+    }
+  }
+
+  private fun tap(y: Float, reason: String) {
+    Log.i(TAG, "Portail : appui en (${GateSequence.TAP_X}, $y) — $reason")
+    val path = Path().apply { moveTo(GateSequence.TAP_X, y) }
     val gesture =
       GestureDescription.Builder()
         .addStroke(GestureDescription.StrokeDescription(path, 0, GateSequence.TAP_DURATION_MS))
@@ -68,12 +120,12 @@ class GateAccessibilityService : AccessibilityService() {
     val callback =
       object : GestureResultCallback() {
         override fun onCompleted(gestureDescription: GestureDescription?) {
-          Log.i(TAG, "Portail : appui effectué en (${GateSequence.TAP_X}, ${GateSequence.TAP_Y})")
+          Log.i(TAG, "Portail : appui effectué en (${GateSequence.TAP_X}, $y)")
           scheduleHome()
         }
 
         override fun onCancelled(gestureDescription: GestureDescription?) {
-          Log.w(TAG, "Portail : appui annulé en (${GateSequence.TAP_X}, ${GateSequence.TAP_Y})")
+          Log.w(TAG, "Portail : appui annulé en (${GateSequence.TAP_X}, $y)")
           scheduleHome()
         }
       }
