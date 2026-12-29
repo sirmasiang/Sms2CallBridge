@@ -3,6 +3,7 @@ package com.lmb.nouga.ui.main
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.ReplyLog
+import com.lmb.nouga.data.ServiceSwitch
 import com.lmb.nouga.sms.ReplyKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,12 +23,23 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainScreenViewModelTest {
   private val fake = FakeReplyLog()
+  private val switch = FakeServiceSwitch()
   private lateinit var vm: MainScreenViewModel
 
   @Before
   fun setUp() {
     Dispatchers.setMain(UnconfinedTestDispatcher())
-    vm = MainScreenViewModel(fake)
+    vm = MainScreenViewModel(fake, switch)
+  }
+
+  @Test
+  fun service_enabledByDefault() = runTest { assertTrue(vm.uiState.first { it.serviceEnabled }.serviceEnabled) }
+
+  @Test
+  fun toggleOff_persistsAndShows() = runTest {
+    vm.onServiceToggled(false)
+    assertFalse(switch.isEnabled())
+    assertFalse(vm.uiState.first { !it.serviceEnabled }.serviceEnabled)
   }
 
   @After fun tearDown() = Dispatchers.resetMain()
@@ -50,6 +62,16 @@ class MainScreenViewModelTest {
   fun uiState_showsReplies() = runTest {
     fake.add(ReplyEntry("0612345678", 1L, ReplyChannel.SMS, ReplyKind.FIRST))
     assertEquals("0612345678", vm.uiState.first { it.replies.isNotEmpty() }.replies.first().sender)
+  }
+}
+
+private class FakeServiceSwitch : ServiceSwitch {
+  override val enabled = MutableStateFlow(true)
+
+  override fun isEnabled() = enabled.value
+
+  override fun setEnabled(enabled: Boolean) {
+    this.enabled.value = enabled
   }
 }
 

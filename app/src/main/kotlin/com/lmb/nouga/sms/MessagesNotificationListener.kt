@@ -14,6 +14,7 @@ import androidx.core.app.RemoteInput
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.SharedPrefsReplyLog
+import com.lmb.nouga.data.SharedPrefsServiceSwitch
 
 /**
  * Écoute les notifications de Google Messages pour capter les messages RCS (inaccessibles autrement)
@@ -45,6 +46,7 @@ class MessagesNotificationListener : NotificationListenerService() {
 
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     if (sbn.packageName != NotificationReplyDecider.MESSAGES_PACKAGE) return
+    if (!SharedPrefsServiceSwitch(this).isEnabled()) return
     try {
       val pending = prepare(sbn) ?: return
       Log.i(TAG, "Notif : candidate de ${pending.sender}, décision dans ${DECISION_DELAY_MS / 1000} s")
@@ -97,6 +99,10 @@ class MessagesNotificationListener : NotificationListenerService() {
 
   private fun decideAndReply(pending: Pending) {
     try {
+      if (!SharedPrefsServiceSwitch(this).isEnabled()) {
+        Log.i(TAG, "Notif : ignorée pour ${pending.sender} (service arrêté)")
+        return
+      }
       val gate =
         RcsReplyGate(
           markSeen = { SharedPrefsSeenMessages.get(this).tryMark(it) },

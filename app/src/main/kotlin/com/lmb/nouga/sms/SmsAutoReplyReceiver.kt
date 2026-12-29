@@ -11,11 +11,16 @@ import android.util.Log
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.SharedPrefsReplyLog
+import com.lmb.nouga.data.SharedPrefsServiceSwitch
 
 /** Reçoit chaque SMS (même appli fermée) et répond aux messages « test » et « ouvrir ». */
 class SmsAutoReplyReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+    if (!SharedPrefsServiceSwitch(context).isEnabled()) {
+      Log.i(TAG, "SMS ignoré : service arrêté")
+      return
+    }
     val parts =
       Telephony.Sms.Intents.getMessagesFromIntent(intent)
         ?.filterNotNull()

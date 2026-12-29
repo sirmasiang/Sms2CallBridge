@@ -2,7 +2,12 @@ package com.lmb.nouga.ui.main
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.sms.ReplyKind
@@ -14,10 +19,32 @@ class MainScreenTest {
 
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-  private fun show(state: MainScreenUiState) {
+  private fun show(state: MainScreenUiState, onServiceToggled: (Boolean) -> Unit = {}) {
     composeTestRule.setContent {
-      MainScreen(state = state, onRequestSms = {}, onOpenNotificationAccess = {}, onOpenAccessibility = {})
+      MainScreen(
+        state = state,
+        onServiceToggled = onServiceToggled,
+        onRequestSms = {},
+        onOpenNotificationAccess = {},
+        onOpenAccessibility = {},
+      )
     }
+  }
+
+  @Test
+  fun serviceSwitch_showsStateAndToggles() {
+    var toggled: Boolean? = null
+    show(MainScreenUiState(serviceEnabled = true), onServiceToggled = { toggled = it })
+    composeTestRule.onNodeWithText("Service actif").assertExists()
+    composeTestRule.onNodeWithTag("service_switch").assertIsOn().performClick()
+    assertEquals(false, toggled)
+  }
+
+  @Test
+  fun serviceStopped_isShown() {
+    show(MainScreenUiState(serviceEnabled = false))
+    composeTestRule.onNodeWithText("Service arrêté", substring = true).assertExists()
+    composeTestRule.onNodeWithTag("service_switch").assertIsOff()
   }
 
   @Test

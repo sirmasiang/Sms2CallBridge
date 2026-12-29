@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -27,7 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -41,6 +48,7 @@ import com.lmb.nouga.R
 import com.lmb.nouga.data.ReplyChannel
 import com.lmb.nouga.data.ReplyEntry
 import com.lmb.nouga.data.SharedPrefsReplyLog
+import com.lmb.nouga.data.SharedPrefsServiceSwitch
 import com.lmb.nouga.gate.GateAccessibilityService
 import com.lmb.nouga.sms.ReplyKind
 import com.lmb.nouga.ui.theme.LMBApplicationNougaTheme
@@ -54,7 +62,9 @@ private val SMS_PERMISSIONS =
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(SharedPrefsReplyLog(context)) }
+  val viewModel: MainScreenViewModel = viewModel {
+    MainScreenViewModel(SharedPrefsReplyLog(context), SharedPrefsServiceSwitch(context))
+  }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
 
   fun refreshAccess() =
@@ -70,6 +80,7 @@ fun MainScreen(modifier: Modifier = Modifier) {
 
   MainScreen(
     state = state,
+    onServiceToggled = viewModel::onServiceToggled,
     onRequestSms = { smsLauncher.launch(SMS_PERMISSIONS) },
     onOpenNotificationAccess = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
     onOpenAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
@@ -93,6 +104,7 @@ private fun hasGateAccessibility(context: Context): Boolean {
 @Composable
 internal fun MainScreen(
   state: MainScreenUiState,
+  onServiceToggled: (Boolean) -> Unit,
   onRequestSms: () -> Unit,
   onOpenNotificationAccess: () -> Unit,
   onOpenAccessibility: () -> Unit,
@@ -115,6 +127,7 @@ internal fun MainScreen(
       modifier = Modifier.padding(innerPadding).padding(16.dp).fillMaxSize(),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      ServiceSwitchCard(enabled = state.serviceEnabled, onToggled = onServiceToggled)
       AccessCard(
         granted = state.smsPermissionsGranted,
         grantedText = stringResource(R.string.sms_ok),
@@ -145,6 +158,34 @@ internal fun MainScreen(
           items(state.replies) { ReplyRow(it) }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun ServiceSwitchCard(enabled: Boolean, onToggled: (Boolean) -> Unit) {
+  Card(
+    modifier = Modifier.fillMaxWidth(),
+    colors =
+      CardDefaults.cardColors(
+        containerColor =
+          if (enabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer
+      ),
+  ) {
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .testTag("service_switch")
+          .toggleable(value = enabled, role = Role.Switch, onValueChange = onToggled)
+          .padding(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        stringResource(if (enabled) R.string.service_on else R.string.service_off),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.weight(1f),
+      )
+      Switch(checked = enabled, onCheckedChange = null)
     }
   }
 }
@@ -195,6 +236,7 @@ fun MainScreenPreview() {
               ReplyEntry("Marie", 0L, ReplyChannel.MESSAGES, ReplyKind.BUSY),
             ),
         ),
+      onServiceToggled = {},
       onRequestSms = {},
       onOpenNotificationAccess = {},
       onOpenAccessibility = {},
