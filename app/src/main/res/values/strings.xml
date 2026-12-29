@@ -1,7 +1,19 @@
 <resources>
     <string name="app_name">LMBApplicationNouga</string>
-    <string name="start_service">Start Service</string>
-    <string name="stop_service">Stop Service</string>
-    <string name="InputPhoneNumber">Input the portal phone number here</string>
-    <string name ="InputGroupName">Input the group here</string>
+    <string name="sms_ok">SMS : réception et envoi autorisés</string>
+    <string name="sms_missing">SMS : autorisations manquantes</string>
+    <string name="request_sms">Autoriser les SMS</string>
+    <string name="notif_ok">RCS : accès aux notifications activé</string>
+    <string name="notif_missing">RCS : accès aux notifications désactivé</string>
+    <string name="open_notif_access">Activer l\'accès aux notifications</string>
+    <string name="notif_hint">Si l\'option est grisée : Infos de l\'appli → ⋮ → Autoriser les paramètres restreints</string>
+    <string name="replies_title">Réponses envoyées</string>
+    <string name="no_replies">Aucune réponse envoyée pour l\'instant</string>
+    <string name="channel_sms">SMS</string>
+    <string name="channel_messages">Messages</string>
+    <string name="gate_accessibility_label">LMB Nouga – ouverture du portail</string>
+    <string name="gate_accessibility_description">Sur réception de « ouvrir », lance My Intratone et appuie sur le bouton du portail, puis revient à l\'accueil.</string>
+    <string name="gate_ok">Portail : service d\'accessibilité activé</string>
+    <string name="gate_missing">Portail : service d\'accessibilité désactivé</string>
+    <string name="open_accessibility">Activer le service d\'accessibilité</string>
 </resources>
